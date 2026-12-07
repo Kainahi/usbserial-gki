@@ -1,0 +1,56 @@
+name: Build USB-Serial GKI Modules
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y bc bison flex libssl-dev libelf-dev cpio git curl python3 make xz-utils
+
+      - name: Download AOSP Clang r450784e (14.0.7)
+        run: |
+          mkdir -p clang
+          curl -L "https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/heads/master-kernel-build-2022/clang-r450784e.tar.gz" | tar -xz -C clang
+
+      - name: Clone Android13 5.15 GKI Kernel Source
+        run: |
+          git init kernel
+          cd kernel
+          git remote add origin https://android.googlesource.com/kernel/common
+          git fetch --depth=1 origin 493993bcda24 || git fetch --depth=1 origin android13-5.15
+          git checkout FETCH_HEAD
+
+      - name: Configure and Build usbserial + option modules
+        run: |
+          export PATH="$PWD/clang/bin:$PATH"
+          cd kernel
+          echo "-android13-8-o-g493993bcda24" > .scmversion
+          mkdir -p out
+          cp ../kernel_config.txt out/.config
+          scripts/config --file out/.config \
+            --set-str LOCALVERSION "" \
+            --disable LOCALVERSION_AUTO \
+            --module USB_SERIAL \
+            --module USB_SERIAL_WWAN \
+            --module USB_SERIAL_OPTION
+          make O=out ARCH=arm64 LLVM=1 LLVM_IAS=1 olddefconfig
+          make -j$(nproc) O=out ARCH=arm64 LLVM=1 LLVM_IAS=1 modules_prepare
+          make -j$(nproc) O=out ARCH=arm64 LLVM=1 LLVM_IAS=1 M=drivers/usb/serial usbserial.ko usb_wwan.ko option.ko
+
+      - name: Upload .ko Modules
+        uses: actions/upload-artifact@v4
+        with:
+          name: usbserial-modules
+          path: |
+            kernel/out/drivers/usb/serial/usbserial.ko
+            kernel/out/drivers/usb/serial/usb_wwan.ko
+            kernel/out/drivers/usb/serial/option.ko
+            
