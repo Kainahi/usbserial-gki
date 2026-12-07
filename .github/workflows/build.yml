@@ -60,7 +60,7 @@ jobs:
           make O=out ARCH=arm64 LLVM=1 LLVM_IAS=1 olddefconfig
           make -j$(nproc) O=out ARCH=arm64 LLVM=1 LLVM_IAS=1 vmlinux
           cp out/vmlinux.symvers out/Module.symvers
-          make -j$(nproc) O=out ARCH=arm64 LLVM=1 LLVM_IAS=1 M=drivers/usb/serial usbserial.ko usb_wwan.ko option.ko
+          make -j$(nproc) O=out ARCH=arm64 LLVM=1 LLVM_IAS=1 M=drivers/usb/serial modules
 
       - name: Upload .ko Modules
         uses: actions/upload-artifact@v4
