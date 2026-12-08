@@ -12,36 +12,37 @@ jobs:
 
       - name: Free Disk Space and Add Swap
         run: |
-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/share/boost
           sudo fallocate -l 12G /swapfile2
           sudo chmod 600 /swapfile2
           sudo mkswap /swapfile2
           sudo swapon /swapfile2
+          df -h
           free -h
 
       - name: Install build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y bc bison flex libssl-dev libelf-dev cpio git curl python3 make xz-utils
+          sudo apt-get install -y bc bison flex libssl-dev libelf-dev cpio git curl python3 make xz-utils dwarves
 
       - name: Download AOSP Clang r450784e (14.0.7)
         run: |
           mkdir -p clang
           curl -L "https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/heads/master-kernel-build-2022/clang-r450784e.tar.gz" | tar -xz -C clang
 
-      - name: Clone Android13 5.15 GKI Kernel Source
+      - name: Clone Android13 5.15.197 GKI Kernel Source
         run: |
           git init kernel
           cd kernel
           git remote add origin https://android.googlesource.com/kernel/common
-          git fetch --depth=1 origin 493993bcda24 || git fetch --depth=1 origin android13-5.15
+          git fetch --depth=1 origin 493993bcda24 || git fetch --depth=1 origin android13-5.15-2026-03
           git checkout FETCH_HEAD
 
       - name: Configure and Build usbserial + option modules
         run: |
           export PATH="$PWD/clang/bin:$PATH"
           cd kernel
-          rm -rf .git
+          rm -rf .git ../.git
           sed -i 's/^SUBLEVEL = .*/SUBLEVEL = 197/' Makefile
           mkdir -p out
           cp ../kernel_config.txt out/.config
@@ -53,8 +54,6 @@ jobs:
             --disable MODULE_SIG_ALL \
             --disable LTO_CLANG_FULL \
             --enable LTO_CLANG_THIN \
-            --disable DEBUG_INFO \
-            --disable DEBUG_INFO_BTF \
             --module USB_SERIAL \
             --module USB_SERIAL_WWAN \
             --module USB_SERIAL_OPTION
@@ -62,6 +61,7 @@ jobs:
           make -j$(nproc) O=out ARCH=arm64 LLVM=1 LLVM_IAS=1 vmlinux modules_prepare
           cp out/vmlinux.symvers out/Module.symvers
           make -j$(nproc) O=out ARCH=arm64 LLVM=1 LLVM_IAS=1 M=drivers/usb/serial modules
+          grep -w module_layout out/vmlinux.symvers || true
 
       - name: Upload .ko Modules
         uses: actions/upload-artifact@v4
