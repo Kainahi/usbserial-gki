@@ -41,11 +41,12 @@ jobs:
         run: |
           export PATH="$PWD/clang/bin:$PATH"
           cd kernel
-          echo "-android13-8-o-g493993bcda24" > .scmversion
+          rm -rf .git
+          sed -i 's/^SUBLEVEL = .*/SUBLEVEL = 197/' Makefile
           mkdir -p out
           cp ../kernel_config.txt out/.config
           scripts/config --file out/.config \
-            --set-str LOCALVERSION "" \
+            --set-str LOCALVERSION "-android13-8-o-g493993bcda24" \
             --disable LOCALVERSION_AUTO \
             --disable TRIM_UNUSED_KSYMS \
             --set-str UNUSED_KSYMS_WHITELIST "" \
