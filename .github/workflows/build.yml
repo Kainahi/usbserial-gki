@@ -58,7 +58,7 @@ jobs:
             --module USB_SERIAL_WWAN \
             --module USB_SERIAL_OPTION
           make O=out ARCH=arm64 LLVM=1 LLVM_IAS=1 olddefconfig
-          make -j$(nproc) O=out ARCH=arm64 LLVM=1 LLVM_IAS=1 vmlinux
+          make -j$(nproc) O=out ARCH=arm64 LLVM=1 LLVM_IAS=1 vmlinux modules_prepare
           cp out/vmlinux.symvers out/Module.symvers
           make -j$(nproc) O=out ARCH=arm64 LLVM=1 LLVM_IAS=1 M=drivers/usb/serial modules
 
